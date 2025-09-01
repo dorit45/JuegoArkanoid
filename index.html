@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Juega a nuestro Arkanoid Dental y gana fabulosos premios con Zane Centro Odontológico. ¡Invita amigos y participa en el sorteo mensual!">
+    <meta name="keywords" content="Zane Centro Odontológico, juego dental, captación leads, odontología, Arkanoid, limpieza dental, blanqueamiento">
+    <meta name="author" content="Zane Centro Odontológico">
+    <title>Arkanoid Dental - Zane Centro Odontológico</title>
+    <style>
+        body {
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background: linear-gradient(to bottom, #1C2526, #3C4F50);
+            font-family: Arial, sans-serif;
+        }
+        canvas {
+            border: 3px solid #00B7EB;
+            border-radius: 15px;
+            box-shadow: 0 0 30px rgba(0,0,0,0.8);
+            background: #000000;
+            display: none;
+        }
+        #gameOver, #winScreen, #difficultyScreen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #1C2526;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+            text-align: center;
+            max-width: 400px;
+            display: none;
+            color: #FFFFFF;
+        }
+        #gameOver h2, #winScreen h2, #difficultyScreen h2 {
+            color: #FF4081;
+            font-size: 36px;
+            text-shadow: 2px 2px 4px #000;
+        }
+        #scoreDisplay, #livesDisplay {
+            position: absolute;
+            top: 10px;
+            font-size: 24px;
+            color: #00E5FF;
+            text-shadow: 1px 1px 2px #000;
+        }
+        #scoreDisplay { left: 20px; }
+        #livesDisplay { right: 20px; }
+        #leadFormContainer, #difficultyScreen {
+            background: #1C2526;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+            text-align: center;
+            max-width: 400px;
+            color: #FFFFFF;
+        }
+        #leadFormContainer h2, #difficultyScreen h2 {
+            color: #00B7EB;
+            margin-bottom: 20px;
+        }
+        #leadForm input, #difficultyScreen button {
+            width: 90%;
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #00B7EB;
+            border-radius: 5px;
+            background: #2E3B3E;
+            color: #FFFFFF;
+        }
+        #leadForm button, #gameOver button, #winScreen button, #difficultyScreen button {
+            background: #00E676;
+            color: #000;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        #leadForm button:hover, #gameOver button:hover, #winScreen button:hover, #difficultyScreen button:hover {
+            background: #00C853;
+        }
+        #leadForm label {
+            display: block;
+            text-align: left;
+            margin: 5px 0;
+            color: #FFFFFF;
+        }
+        #leadForm a {
+            color: #00B7EB;
+        }
+        #errorMessage {
+            color: #FF4081;
+            font-size: 14px;
+            display: none;
+        }
+        @media (max-width: 600px) {
+            #leadFormContainer, #difficultyScreen, #gameOver, #winScreen {
+                width: 90%;
+            }
+            canvas {
+                width: 100%;
+                height: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+    <div id="scoreDisplay">Puntos: 0</div>
+    <div id="livesDisplay">Vidas: 3</div>
+    <div id="leadFormContainer">
+        <h2>¡Gana fabulosos premios con Zane!</h2>
+        <p>Ingresa tus datos para jugar y participar en el sorteo mensual de limpiezas dentales, blanqueamientos y kits de limpieza.</p>
+        <div id="leadForm">
+            <label for="name">Nombre:</label>
+            <input type="text" id="name" placeholder="Tu nombre" required>
+            <label for="email">Correo electrónico:</label>
+            <input type="email" id="email" placeholder="Tu correo" required>
+            <label for="friendEmail">Invita a un amigo (opcional):</label>
+            <input type="email" id="friendEmail" placeholder="Correo de tu amigo">
+            <label>
+                <input type="checkbox" id="privacy" required>
+                Acepto las <a href="https://www.zanecentroodontologico.com/politica-privacidad" target="_blank">condiciones de uso de mis datos</a>
+            </label>
+            <button onclick="submitLead()">Jugar ahora</button>
+            <p id="errorMessage">Por favor, completa todos los campos requeridos y acepta las condiciones de uso de mis datos.</p>
+        </div>
+    </div>
+    <div id="difficultyScreen">
+        <h2>Selecciona un nivel de dificultad</h2>
+        <button onclick="startGame('easy')">Fácil</button>
+        <button onclick="startGame('medium')">Medio</button>
+        <button onclick="startGame('hard')">Difícil</button>
+    </div>
+    <div id="gameOver">
+        <h2>¡Fin del juego!</h2>
+        <p>Puntos: <span id="finalScore">0</span></p>
+        <p>Vidas: <span id="finalLives">3</span></p>
+        <p id="hardLimitMessage" style="display: none;">Has alcanzado el límite de intentos en el nivel difícil. ¡Invita a un amigo para más oportunidades!</p>
+        <button onclick="resetGame()">Jugar de nuevo</button>
+    </div>
+    <div id="winScreen">
+        <h2 id="winTitle">¡Felicidades, has ganado!</h2>
+        <p>Puntos: <span id="winScore">0</span></p>
+        <p id="sorteoMessage" style="display: none;">¡Estás en el sorteo de limpiezas dentales, blanqueamientos y kits de limpieza!</p>
+        <button onclick="resetGame()">Jugar de nuevo</button>
+    </div>
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const gameOverScreen = document.getElementById('gameOver');
+        const winScreen = document.getElementById('winScreen');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const livesDisplay = document.getElementById('livesDisplay');
+        const leadFormContainer = document.getElementById('leadFormContainer');
+        const difficultyScreen = document.getElementById('difficultyScreen');
+        const errorMessage = document.getElementById('errorMessage');
+        const finalScore = document.getElementById('finalScore');
+        const finalLives = document.getElementById('finalLives');
+        const winScore = document.getElementById('winScore');
+        const hardLimitMessage = document.getElementById('hardLimitMessage');
+        const winTitle = document.getElementById('winTitle');
+        const sorteoMessage = document.getElementById('sorteoMessage');
+
+        // Objetos del juego
+        const paddle = {
+            x: canvas.width / 2 - 60,
+            y: canvas.height - 50,
+            width: 120,
+            height: 25,
+            speed: 10,
+            dx: 0
+        };
+
+        const ball = {
+            x: canvas.width / 2,
+            y: canvas.height - 70,
+            radius: 12,
+            speed: 8,
+            dx: 5,
+            dy: -5
+        };
+
+        const teeth = [];
+        let rows = 4;
+        const cols = 8;
+        const toothWidth = 70;
+        const toothHeight = 35;
+        const toothPadding = 15;
+        const toothOffsetTop = 50;
+        const toothOffsetLeft = 35;
+
+        let score = 0;
+        let lives = 3;
+        let gameOver = false;
+        let gameStarted = false;
+        let difficulty = 'medium';
+        let playerData = null;
+        let hardAttempts = 0;
+
+        // Sistema de partículas
+        const particles = [];
+
+        // Inicializar muelitas
+        function initTeeth() {
+            for (let c = 0; c < cols; c++) {
+                teeth[c] = [];
+                for (let r = 0; r < rows; r++) {
+                    teeth[c][r] = { x: 0, y: 0, status: 1 };
+                }
+            }
+        }
+        initTeeth();
+
+        // Verificar si el correo ya está registrado
+        function isEmailRegistered(email) {
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key.startsWith('lead_')) {
+                    const data = JSON.parse(localStorage.getItem(key));
+                    if (data.email.toLowerCase() === email.toLowerCase()) {
+                        return data;
+                    }
+                }
+            }
+            return null;
+        }
+
+        // Manejo del formulario
+        function submitLead() {
+            const name = document.getElementById('name').value;
+            const email = document.getElementById('email').value;
+            const friendEmail = document.getElementById('friendEmail').value;
+            const privacy = document.getElementById('privacy').checked;
+
+            if (!name || !email || !privacy) {
+                errorMessage.textContent = "Por favor, completa todos los campos requeridos y acepta las condiciones de uso de mis datos.";
+                errorMessage.style.display = 'block';
+                return;
+            }
+
+            const existingPlayer = isEmailRegistered(email);
+            if (existingPlayer && !friendEmail) {
+                errorMessage.textContent = "Este correo ya está registrado. Usa otro correo o invita a un amigo para continuar jugando.";
+                errorMessage.style.display = 'block';
+                return;
+            }
+
+            if (friendEmail && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(friendEmail) || friendEmail.toLowerCase() === email.toLowerCase() || isEmailRegistered(friendEmail))) {
+                errorMessage.textContent = "El correo del amigo no es válido, es igual al tuyo, o ya está registrado.";
+                errorMessage.style.display = 'block';
+                return;
+            }
+
+            playerData = existingPlayer || { name, email, timestamp: Date.now() };
+            if (!existingPlayer) {
+                localStorage.setItem('lead_' + playerData.timestamp, JSON.stringify(playerData));
+            }
+            if (friendEmail) {
+                localStorage.setItem('friend_' + Date.now(), JSON.stringify({ playerEmail: email, friendEmail }));
+                lives = Math.min(lives + 1, 5);
+                hardAttempts = 0; // Reiniciar intentos al invitar un amigo
+                localStorage.setItem('hardAttempts_' + playerData.email, hardAttempts);
+                // Para enviar amigo a un servidor:
+                // fetch('https://api.zanecentroodontologico.com/friends', {
+                //     method: 'POST',
+                //     headers: { 'Content-Type': 'application/json' },
+                //     body: JSON.stringify({ playerEmail: email, friendEmail })
+                // });
+            }
+            // Para un sorteo real, enviar datos del jugador a un servidor:
+            // fetch('https://api.zanecentroodontologico.com/leads', {
+            //     method: 'POST',
+            //     headers: { 'Content-Type': 'application/json' },
+            //     body: JSON.stringify({ name, email, friendEmail })
+            // });
+            leadFormContainer.style.display = 'none';
+            difficultyScreen.style.display = 'block';
+            updateScoreDisplay();
+        }
+
+        // Iniciar juego con nivel de dificultad
+        function startGame(level) {
+            difficulty = level;
+            rows = level === 'hard' ? 6 : 4;
+            initTeeth();
+            if (level === 'easy') {
+                paddle.width = 150;
+                ball.speed = 6;
+                ball.dx = 4;
+                ball.dy = -4;
+            } else if (level === 'medium') {
+                paddle.width = 120;
+                ball.speed = 8;
+                ball.dx = 5;
+                ball.dy = -5;
+            } else if (level === 'hard') {
+                if (hardAttempts >= 2) {
+                    alert('Has alcanzado el límite de intentos en el nivel difícil. ¡Invita a un amigo para más oportunidades!');
+                    resetGame();
+                    return;
+                }
+                paddle.width = 60;
+                ball.speed = 12;
+                ball.dx = 8;
+                ball.dy = -8;
+                hardAttempts++;
+                localStorage.setItem('hardAttempts_' + playerData.email, hardAttempts);
+            }
+            difficultyScreen.style.display = 'none';
+            canvas.style.display = 'block';
+            gameStarted = true;
+            gameLoop();
+        }
+
+        // Controles con teclado
+        document.addEventListener('keydown', (e) => {
+            if (!gameStarted) return;
+            if (e.key === 'ArrowLeft') paddle.dx = -paddle.speed;
+            if (e.key === 'ArrowRight') paddle.dx = paddle.speed;
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (!gameStarted) return;
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') paddle.dx = 0;
+        });
+
+        // Controles con ratón
+        canvas.addEventListener('mousemove', (e) => {
+            if (!gameStarted) return;
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            paddle.x = mouseX - paddle.width / 2;
+            if (paddle.x + paddle.width > canvas.width) paddle.x = canvas.width - paddle.width;
+            if (paddle.x < 0) paddle.x = 0;
+        });
+
+        // Crear partículas
+        function createParticles(x, y, count = 15) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    radius: Math.random() * 6 + 3,
+                    dx: (Math.random() - 0.5) * 8,
+                    dy: (Math.random() - 0.5) * 8,
+                    alpha: 1,
+                    color: `hsl(${Math.random() * 360}, 80%, 60%)`
+                });
+            }
+        }
+
+        // Actualizar partículas
+        function updateParticles() {
+            particles.forEach((particle, index) => {
+                particle.x += particle.dx;
+                particle.y += particle.dy;
+                particle.alpha -= 0.015;
+                if (particle.alpha <= 0) particles.splice(index, 1);
+            });
+        }
+
+        // Dibujar partículas
+        function drawParticles() {
+            particles.forEach(particle => {
+                ctx.beginPath();
+                ctx.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2);
+                ctx.fillStyle = particle.color;
+                ctx.globalAlpha = particle.alpha;
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            });
+        }
+
+        // Dibujar cepillo
+        function drawPaddle() {
+            ctx.beginPath();
+            ctx.roundRect(paddle.x, paddle.y, paddle.width, paddle.height, 10);
+            const gradient = ctx.createLinearGradient(paddle.x, paddle.y, paddle.x, paddle.y + paddle.height);
+            gradient.addColorStop(0, '#00B7EB');
+            gradient.addColorStop(1, '#00E5FF');
+            ctx.fillStyle = gradient;
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = 'rgba(0,0,0,0.4)';
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.closePath();
+            ctx.fillStyle = '#FFFFFF';
+            for (let i = 0; i < Math.floor(paddle.width / 18); i++) {
+                ctx.fillRect(paddle.x + i * 18, paddle.y - 10, 15, 10);
+            }
+        }
+
+        // Dibujar monstruo de caries
+        function drawBall() {
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+            const gradient = ctx.createRadialGradient(ball.x - 5, ball.y - 5, 3, ball.x, ball.y, ball.radius);
+            gradient.addColorStop(0, '#FF9100');
+            gradient.addColorStop(1, '#D50000');
+            ctx.fillStyle = gradient;
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = '#FF4081';
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.closePath();
+            ctx.beginPath();
+            ctx.arc(ball.x - 4, ball.y - 3, 3, 0, Math.PI * 2);
+            ctx.arc(ball.x + 4, ball.y - 3, 3, 0, Math.PI * 2);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(ball.x - 4, ball.y - 3, 1, 0, Math.PI * 2);
+            ctx.arc(ball.x + 4, ball.y - 3, 1, 0, Math.PI * 2);
+            ctx.fillStyle = '#000000';
+            ctx.fill();
+            ctx.closePath();
+        }
+
+        // Dibujar muelitas
+        function drawTeeth() {
+            const colors = ['#2196F3', '#4CAF50', '#F44336', '#FFEB3B', '#E91E63', '#FFC107'];
+            for (let c = 0; c < cols; c++) {
+                for (let r = 0; r < rows; r++) {
+                    if (teeth[c][r].status === 1) {
+                        const toothX = c * (toothWidth + toothPadding) + toothOffsetLeft;
+                        const toothY = r * (toothHeight + toothPadding) + toothOffsetTop;
+                        teeth[c][r].x = toothX;
+                        teeth[c][r].y = toothY;
+                        ctx.beginPath();
+                        ctx.moveTo(toothX + 10, toothY);
+                        ctx.lineTo(toothX + toothWidth - 10, toothY);
+                        ctx.quadraticCurveTo(toothX + toothWidth, toothY, toothX + toothWidth, toothY + 10);
+                        ctx.lineTo(toothX + toothWidth, toothY + toothHeight - 10);
+                        ctx.quadraticCurveTo(toothX + toothWidth, toothY + toothHeight, toothX + toothWidth - 10, toothY + toothHeight);
+                        ctx.lineTo(toothX + 10, toothY + toothHeight);
+                        ctx.quadraticCurveTo(toothX, toothY + toothHeight, toothX, toothY + toothHeight - 10);
+                        ctx.lineTo(toothX, toothY + 10);
+                        ctx.quadraticCurveTo(toothX, toothY, toothX + 10, toothY);
+                        ctx.fillStyle = colors[r % colors.length];
+                        ctx.strokeStyle = '#FFFFFF';
+                        ctx.lineWidth = 2;
+                        ctx.fill();
+                        ctx.stroke();
+                        ctx.closePath();
+                        ctx.beginPath();
+                        ctx.moveTo(toothX + 10, toothY + 5);
+                        ctx.lineTo(toothX + 20, toothY + 15);
+                        ctx.lineTo(toothX + 15, toothY + 20);
+                        ctx.fillStyle = 'rgba(255,255,255,0.6)';
+                        ctx.fill();
+                    }
+                }
+            }
+        }
+
+        // Actualizar puntuación y vidas
+        function updateScoreDisplay() {
+            scoreDisplay.textContent = `Puntos: ${score}`;
+            livesDisplay.textContent = `Vidas: ${lives}`;
+            finalScore.textContent = score;
+            finalLives.textContent = lives;
+            winScore.textContent = score;
+        }
+
+        // Detección de colisiones
+        function collisionDetection() {
+            for (let c = 0; c < cols; c++) {
+                for (let r = 0; r < rows; r++) {
+                    const tooth = teeth[c][r];
+                    if (tooth.status === 1) {
+                        if (ball.x > tooth.x && ball.x < tooth.x + toothWidth && ball.y > tooth.y && ball.y < tooth.y + toothHeight) {
+                            ball.dy = -ball.dy;
+                            tooth.status = 0;
+                            score += 10;
+                            createParticles(ball.x, ball.y);
+                            if (score === rows * cols * 10) {
+                                gameStarted = false;
+                                canvas.style.display = 'none';
+                                winScreen.style.display = 'block';
+                                if (difficulty === 'hard') {
+                                    winTitle.textContent = "¡Felicidades, eres uno de los participantes para el gran sorteo mensual!";
+                                    sorteoMessage.style.display = 'block';
+                                    const winnerEntry = {
+                                        ...playerData,
+                                        score: score,
+                                        completedAt: new Date().toISOString(),
+                                        difficulty: 'hard'
+                                    };
+                                    localStorage.setItem('winner_' + playerData.email, JSON.stringify(winnerEntry));
+                                    // Para un sorteo real, enviar a un servidor:
+                                    // fetch('https://api.zanecentroodontologico.com/winners', {
+                                    //     method: 'POST',
+                                    //     headers: { 'Content-Type': 'application/json' },
+                                    //     body: JSON.stringify(winnerEntry)
+                                    // });
+                                } else {
+                                    winTitle.textContent = "¡Felicidades, has ganado!";
+                                    sorteoMessage.style.display = 'none';
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Reiniciar juego
+        function resetGame() {
+            score = 0;
+            lives = 3;
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key.startsWith('friend_') && JSON.parse(localStorage.getItem(key)).playerEmail.toLowerCase() === playerData.email.toLowerCase()) {
+                    lives = Math.min(lives + 1, 5);
+                    break;
+                }
+            }
+            gameOver = false;
+            gameStarted = false;
+            paddle.x = canvas.width / 2 - paddle.width / 2;
+            ball.x = canvas.width / 2;
+            ball.y = canvas.height - 70;
+            rows = difficulty === 'hard' ? 6 : 4;
+            initTeeth();
+            gameOverScreen.style.display = 'none';
+            winScreen.style.display = 'none';
+            hardLimitMessage.style.display = 'none';
+            leadFormContainer.style.display = 'block';
+            updateScoreDisplay();
+        }
+
+        // Actualizar estado del juego
+        function update() {
+            if (gameOver || !gameStarted) return;
+
+            paddle.x += paddle.dx;
+            if (paddle.x + paddle.width > canvas.width) paddle.x = canvas.width - paddle.width;
+            if (paddle.x < 0) paddle.x = 0;
+
+            ball.x += ball.dx;
+            ball.y += ball.dy;
+
+            if (ball.x + ball.radius > canvas.width || ball.x - ball.radius < 0) ball.dx = -ball.dx;
+            if (ball.y - ball.radius < 0) ball.dy = -ball.dy;
+            if (ball.y + ball.radius > canvas.height) {
+                lives--;
+                if (lives === 0) {
+                    gameOver = true;
+                    gameStarted = false;
+                    canvas.style.display = 'none';
+                    gameOverScreen.style.display = 'block';
+                    if (difficulty === 'hard' && hardAttempts >= 2) {
+                        hardLimitMessage.style.display = 'block';
+                    }
+                } else {
+                    ball.x = canvas.width / 2;
+                    ball.y = canvas.height - 70;
+                    ball.dx = difficulty === 'easy' ? 4 : difficulty === 'medium' ? 5 : 8;
+                    ball.dy = difficulty === 'easy' ? -4 : difficulty === 'medium' ? -5 : -8;
+                    paddle.x = canvas.width / 2 - paddle.width / 2;
+                }
+            }
+
+            if (ball.x > paddle.x && ball.x < paddle.x + paddle.width && ball.y + ball.radius > paddle.y && ball.y - ball.radius < paddle.y + paddle.height) {
+                if (difficulty === 'hard') {
+                    const hitPoint = (ball.x - (paddle.x + paddle.width / 2)) / (paddle.width / 2);
+                    ball.dx = ball.speed * hitPoint;
+                    ball.dy = -Math.sqrt(ball.speed * ball.speed - ball.dx * ball.dx);
+                } else {
+                    ball.dy = -ball.dy;
+                }
+                createParticles(ball.x, ball.y);
+            }
+
+            collisionDetection();
+            updateParticles();
+            updateScoreDisplay();
+        }
+
+        // Dibujar todo
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawTeeth();
+            drawPaddle();
+            drawBall();
+            drawParticles();
+        }
+
+        // Bucle del juego
+        function gameLoop() {
+            if (gameStarted) {
+                update();
+                draw();
+            }
+            if (!gameOver) requestAnimationFrame(gameLoop);
+        }
+
+        // Cargar intentos previos
+        if (playerData && localStorage.getItem('hardAttempts_' + playerData.email)) {
+            hardAttempts = parseInt(localStorage.getItem('hardAttempts_' + playerData.email)) || 0;
+        }
+    </script>
+</body>
+</html>
